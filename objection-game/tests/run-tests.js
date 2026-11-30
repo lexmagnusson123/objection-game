@@ -88,5 +88,35 @@ var lead = find(harlow, "And you saw the defendant");
 var m = Engine.judgeMiss(lead, G);
 check("Missed objection explains waiver under FRE 103(a)(1)", /103\(a\)\(1\)/.test(m.message) && m.points === 0);
 
+
+// Late objection: right ground after the answer starts earns half credit and strikes the answer.
+var late = Engine.judgeObjection(lead, "leading", G, { late: true });
+check("Late objection: sustained, answer stricken, +50", late.correct === true && late.points === 50 && /stricken/.test(late.ruling));
+check("Late objection: explains move to strike under FRE 103(a)(1)(A)", /move to strike/.test(late.message) && /103\(a\)\(1\)\(A\)/.test(late.message));
+var lateWrong = Engine.judgeObjection(lead, "hearsay", G, { late: true });
+check("Late objection, wrong ground: overruled, 0, says late", lateWrong.correct === false && lateWrong.points === 0 && /^Late/.test(lateWrong.message));
+
+// New scenes.
+var cross = scene("harlow-cross");
+var leadCross = find(cross, "Ms. Reyes, you were about forty feet");
+var rc = Engine.judgeObjection(leadCross, "leading", G);
+check("Cross scene: leading on cross is overruled and cites 611(c)(1)", rc.correct === false && /611\(c\)\(1\)/.test(rc.message));
+check("Cross scene: argumentative is sustained", Engine.judgeObjection(find(cross, "You couldn't possibly"), "argumentative", G).correct === true);
+check("Cross scene: asked and answered is sustained", Engine.judgeObjection(find(cross, "Ms. Reyes, how far away"), "asked", G).correct === true);
+var cr = scene("calloway-response");
+var rephrase = find(cr, "Detective, the defendant had");
+var ri = rephrase.options.findIndex(function (o) { return o.text === "I'll rephrase."; });
+var rr = Engine.judgeResponse(rephrase, ri);
+check("Prosecutor scene: 'I'll rephrase' wins with its own ruling text", rr.correct === true && rr.ruling === "Go ahead, counsel.");
+var ident = find(cr, "What did Mr. Torres say");
+check("Prosecutor scene: identification answer cites 801(d)(1)(C)", /801\(d\)\(1\)\(C\)/.test(ident.options.filter(function (o) { return o.correct; })[0].why));
+
+
+// Early objection: objecting to the question before a hearsay answer gets full credit.
+var early = Engine.judgeObjection(dog, "hearsay", G, { early: true });
+check("Early objection: sustained before the answer, +100, no penalty", early.correct === true && early.points === 100 && /will not answer/.test(early.ruling));
+var earlyWrong = Engine.judgeObjection(dog, "leading", G, { early: true });
+check("Early objection, wrong ground: overruled, 0 (not -50)", earlyWrong.correct === false && earlyWrong.points === 0);
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);
