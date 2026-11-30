@@ -1,0 +1,126 @@
+:root {
+  --ink: #1f1b16;
+  --paper: #f6f1e7;
+  --wood: #5a3a22;
+  --wood-light: #8a5a36;
+  --red: #b3261e;
+  --green: #2e6b3a;
+  --line: #d8ccb6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+}
+.top {
+  background: var(--wood);
+  color: #fff;
+  padding: 18px 24px;
+}
+.top h1 { margin: 0; font-size: 2rem; letter-spacing: 0.02em; }
+.top .tag { margin: 4px 0 0; opacity: 0.85; font-size: 0.95rem; }
+main { max-width: 1050px; margin: 0 auto; padding: 20px 24px 60px; }
+h2 { margin-top: 1.4em; }
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border: 1px solid var(--wood-light);
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--wood); color: #fff; border-color: var(--wood); }
+button.link { background: none; border: none; color: var(--wood); padding: 0; text-decoration: underline; }
+button.big { width: 100%; padding: 14px; font-size: 1.1rem; }
+.banner { background: #fff4d6; border: 1px solid #e3c46b; padding: 8px 12px; border-radius: 6px; }
+
+.scenes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.scene-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.scene-card h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.scene-card .kind { margin: 0 0 8px; color: var(--wood-light); font-style: italic; }
+.scene-card.broken { border-color: var(--red); background: #fff5f4; }
+.scene-card.broken .kind { color: var(--red); font-style: normal; font-weight: bold; }
+.problems { margin: 0; padding-left: 18px; font-size: 0.92rem; }
+
+.bar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.bar .score { margin-left: auto; font-size: 1.1rem; }
+.setup { margin: 6px 0; }
+
+.court { display: grid; grid-template-columns: 1fr 260px; gap: 18px; margin-top: 14px; }
+
+.transcript {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+  height: 420px;
+  overflow-y: auto;
+}
+.line { margin: 0 0 10px; }
+.line strong { color: var(--wood); }
+.who-J strong { color: #333; }
+.who-YOU_OBJ, .who-YOU { color: #1d3f72; }
+.objection {
+  width: 100%;
+  padding: 26px 10px;
+  margin-top: 10px;
+  font-size: 1.7rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: var(--red);
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 #7d1a15;
+}
+.objection:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #7d1a15; }
+.notes { margin-top: 14px; font-size: 0.9rem; }
+.note { background: #fff5f4; border-left: 3px solid var(--red); padding: 6px 10px; margin-bottom: 8px; }
+
+.dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(620px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 2px solid var(--wood);
+  border-radius: 10px;
+  padding: 18px 22px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  z-index: 10;
+}
+.dialog h3 { margin-top: 0; }
+.grounds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+@media (max-width: 560px) { .grounds { grid-template-columns: 1fr; } }
+.ground { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.ground small { color: #777; }
+.ask { color: var(--red); font-weight: bold; min-height: 1.4em; }
+.row { display: flex; gap: 10px; margin-top: 12px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice { text-align: left; }
+#ruling-title.good { color: var(--green); }
+#ruling-title.bad { color: var(--red); }
+.points { font-weight: bold; margin: 0; }
+
+.review { list-style: none; padding: 0; }
+.review li { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; }
+.review li.good { border-left-color: var(--green); }
+.review li.bad { border-left-color: var(--red); }
+.review .quote { font-style: italic; margin: 0 0 4px; }
+.review .verdict { font-weight: bold; margin: 0 0 4px; }
+
+/* Phones */
+@media (max-width: 760px) {
+  .court { grid-template-columns: 1fr; }
+  .transcript { height: 46vh; }
+  /* Fix from testing: on a phone the button sat below the screen. Keep it pinned. */
+  .objection { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; z-index: 5; padding: 16px 10px; }
+  main { padding-bottom: 120px; }
+}

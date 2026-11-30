@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Objection! An evidence drill</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Objection!</h1>
+    <p class="tag">Federal Rules of Evidence practice. Every case, person, and fact here is made up.</p>
+  </header>
+
+  <main>
+    <section id="menu">
+      <p id="test-banner" class="banner" hidden>Test mode: broken practice scenes are loaded on purpose.</p>
+      <p id="speech-note" class="banner" hidden>This browser can't read the scenes aloud. The game will show the text instead.</p>
+      <h2>Pick a scene</h2>
+      <ul id="scene-list" class="scenes"></ul>
+      <h2>How to play</h2>
+      <p>Lines play one at a time. In "Make the objection" scenes, hit <b>OBJECTION</b> (or the space bar) while the bad question or answer is on the floor, then pick your ground. In "Answer the objection" scenes, opposing counsel objects to you and you pick the best response.</p>
+      <p>Correct objection: +100. Objecting to a clean line: &minus;50. A missed objection scores nothing and shows up in your review.</p>
+    </section>
+
+    <section id="game" hidden>
+      <div class="bar">
+        <button id="menu-btn" class="link">&larr; All scenes</button>
+        <label><input type="checkbox" id="voice-on" checked> Read aloud</label>
+        <label>Speed
+          <select id="speed">
+            <option value="slow">Slow</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Fast</option>
+          </select>
+        </label>
+        <span class="score">Score: <b id="score">0</b></span>
+      </div>
+
+      <p id="speech-fail" class="banner" hidden>Read-aloud isn't working in this browser, so the game switched to text only. Lines stay up long enough to read.</p>
+      <h2 id="case-name"></h2>
+      <p class="setup"><b>The facts:</b> <span id="setup"></span></p>
+      <p class="setup"><b>You are:</b> <span id="you-are"></span></p>
+
+      <div class="court">
+        <div id="transcript" class="transcript" aria-live="polite"></div>
+        <aside>
+          <button id="start-btn" class="primary big">Start the scene</button>
+          <button id="objection-btn" class="objection">OBJECTION!</button>
+          <div id="notes" class="notes"></div>
+        </aside>
+      </div>
+
+      <div id="grounds-dialog" class="dialog" hidden>
+        <h3>The Court: On what grounds?</h3>
+        <div id="grounds-list" class="grounds"></div>
+        <p id="grounds-ask" class="ask"></p>
+        <div class="row">
+          <button id="state-btn" class="primary">State objection</button>
+          <button id="withdraw-btn">Withdraw</button>
+        </div>
+      </div>
+
+      <div id="response-dialog" class="dialog" hidden>
+        <h3>Objection: <span id="response-ground"></span></h3>
+        <p>Pick your response to the Court.</p>
+        <div id="response-list" class="choices"></div>
+      </div>
+
+      <div id="ruling" class="dialog" hidden>
+        <h3 id="ruling-title"></h3>
+        <p id="ruling-points" class="points"></p>
+        <p id="ruling-text"></p>
+        <button id="continue-btn" class="primary">Continue</button>
+      </div>
+
+      <section id="review" hidden>
+        <h2>Review</h2>
+        <p id="review-summary"></p>
+        <ul id="review-list" class="review"></ul>
+        <div class="row">
+          <button id="again-btn" class="primary">Play again</button>
+          <button id="back-btn">All scenes</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="engine.js"></script>
+  <script src="data.js"></script>
+  <script src="test-scenes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
