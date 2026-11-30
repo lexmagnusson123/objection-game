@@ -91,6 +91,11 @@
       fn(line, label);
       if (line && Array.isArray(line.answer)) walkLines(line.answer, label + " (answer) line ", fn);
       if (line && Array.isArray(line.afterSustained)) walkLines(line.afterSustained, label + " (after ruling) line ", fn);
+      if (line && Array.isArray(line.options)) {
+        line.options.forEach(function (o, k) {
+          if (o && Array.isArray(o.then)) walkLines(o.then, label + " choice " + (k + 1) + " line ", fn);
+        });
+      }
     });
   }
 
@@ -99,7 +104,11 @@
   }
 
   // The player objected to a line. groundId is what they picked.
-  function judgeObjection(line, groundId, grounds) {
+  // opts.late = true when the player objects only after the witness started answering.
+  // opts.early = true when the player objects to the question, before an objectionable answer is spoken.
+  function judgeObjection(line, groundId, grounds, opts) {
+    var late = !!(opts && opts.late);
+    var early = !!(opts && opts.early);
     if (!groundId) {
       return { status: "ask", message: "Counsel, on what grounds?" };
     }
@@ -118,6 +127,28 @@
       };
     }
     var ok = groundId === line.objection || (line.alsoOk || []).indexOf(groundId) !== -1;
+    if (ok && late) {
+      return {
+        status: "ruled",
+        ruling: "Sustained. The answer is stricken, and the jury will disregard it.",
+        correct: true,
+        points: 50,
+        kind: "late",
+        message:
+          "Right ground, but late. The jury already heard the answer. Object to the question before the witness answers; once the answer is out, you object and move to strike (FRE 103(a)(1)(A)). " + line.explain,
+      };
+    }
+    if (ok && early) {
+      return {
+        status: "ruled",
+        ruling: "Sustained. The witness will not answer.",
+        correct: true,
+        points: 100,
+        kind: "early",
+        message:
+          "You objected before the witness answered, so the jury never heard it. That's the best time to object, especially to hearsay. " + line.explain,
+      };
+    }
     if (ok) {
       return {
         status: "ruled",
@@ -138,7 +169,7 @@
       kind: "wrong-ground",
       message:
         (wrongNote ? wrongNote + " " : "") +
-        "Right moment, wrong ground. The ground that works is " + right.label + " (" + right.rule + "). " + line.explain,
+        (late ? "Late, and the wrong ground. " : "Right moment, wrong ground. ") + "The ground that works is " + right.label + " (" + right.rule + "). " + line.explain,
     };
   }
 
@@ -148,7 +179,7 @@
     if (!opt) return { status: "ask", message: "Counsel, your response?" };
     return {
       status: "ruled",
-      ruling: opt.correct ? "Overruled. The witness may answer." : "Sustained.",
+      ruling: opt.ruling || (opt.correct ? "Overruled. The witness may answer." : "Sustained."),
       correct: !!opt.correct,
       points: opt.correct ? 100 : 0,
       kind: opt.correct ? "hit" : "wrong-response",

@@ -116,6 +116,9 @@ button.big { width: 100%; padding: 14px; font-size: 1.1rem; }
 .review .quote { font-style: italic; margin: 0 0 4px; }
 .review .verdict { font-weight: bold; margin: 0 0 4px; }
 
+#pause-btn { margin-top: 10px; }
+.paused { background: #fff4d6; border: 1px solid #e3c46b; border-radius: 6px; padding: 6px 10px; font-size: 0.9rem; margin: 10px 0 0; }
+
 /* Phones */
 @media (max-width: 760px) {
   .court { grid-template-columns: 1fr; }

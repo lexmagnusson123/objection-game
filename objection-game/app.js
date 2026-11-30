@@ -59,7 +59,7 @@
       var kind = scene && scene.type === "response" ? "Answer the objection" : "Make the objection";
       li.innerHTML =
         "<h3></h3><p class='kind'></p><p class='setup'></p>";
-      li.querySelector("h3").textContent = title;
+      setItalicCase(li.querySelector("h3"), title, ":");
       li.querySelector(".kind").textContent = problems.length ? "Can't load this scene" : kind;
       if (problems.length) {
         var ul = document.createElement("ul");
@@ -85,6 +85,17 @@
     $("test-banner").hidden = !testMode;
   }
 
+  // Case names in italics: the part before the separator ("Harlow v. Pratt" in "Harlow v. Pratt: the eyewitness").
+  function setItalicCase(el, text, sep) {
+    el.textContent = "";
+    var i = text.indexOf(sep);
+    if (text.indexOf(" v. ") === -1 || i === -1) { el.textContent = text; return; }
+    var em = document.createElement("i");
+    em.textContent = text.slice(0, i);
+    el.appendChild(em);
+    el.appendChild(document.createTextNode(text.slice(i)));
+  }
+
   // ---------- Game ----------
   function startScene(scene) {
     S = {
@@ -100,7 +111,7 @@
     };
     $("menu").hidden = true;
     $("game").hidden = false;
-    $("case-name").textContent = scene.caseName || scene.title;
+    setItalicCase($("case-name"), scene.caseName || scene.title, " (");
     $("you-are").textContent = scene.youAre || "";
     $("setup").textContent = scene.setup || "";
     $("transcript").innerHTML = "";
@@ -111,6 +122,9 @@
     $("objection-btn").disabled = true;
     $("start-btn").hidden = false;
     $("start-btn").textContent = "Start the scene";
+    $("pause-btn").hidden = true;
+    $("pause-btn").textContent = "Pause";
+    $("paused-note").hidden = true;
     closeDialogs();
   }
 
@@ -118,6 +132,7 @@
     if (!S || S.started) return;
     S.started = true;
     $("start-btn").hidden = true;
+    $("pause-btn").hidden = false;
     $("objection-btn").disabled = false;
     // Unlock speech on a user click (some browsers require this).
     if (hasSpeech && $("voice-on").checked) window.speechSynthesis.cancel();
@@ -125,20 +140,54 @@
   }
 
   function playNext() {
-    if (!S || S.busy) return;
+    if (!S || S.busy || S.paused) return;
     if (S.queue.length === 0) return endScene();
     var item = S.queue.shift();
     S.current = item;
-    S.current.resolved = false;
+    item.resolved = !!item.resolved; // an answer already ruled on early stays ruled on
     S.windowOpen = true;
     addLine(item.line.who, item.line.text);
+    speakCurrent();
+  }
+
+  // Speak the current line, then leave a short gap before moving on.
+  function speakCurrent() {
+    var item = S.current;
+    S.phase = "speaking";
     speak(item.line.who, item.line.text, function () {
+      S.phase = "gap";
       wait(gapMs(), function () { finishLine(); });
     });
   }
 
+  // ---------- Pause ----------
+  function togglePause() {
+    if (!S || !S.started || S.done || S.busy) return;
+    if (!S.paused) {
+      S.paused = true;
+      stopAudio();
+      $("pause-btn").textContent = "Resume";
+      $("paused-note").hidden = false;
+      return;
+    }
+    S.paused = false;
+    $("pause-btn").textContent = "Pause";
+    $("paused-note").hidden = true;
+    if (!S.current) return playNext();
+    // Paused mid-line: hear the whole line again. Paused in the gap: finish the gap.
+    if (S.phase === "speaking") speakCurrent();
+    else wait(gapMs(), function () { finishLine(); });
+  }
+
+  function clearPause() {
+    if (!S) return;
+    S.paused = false;
+    $("pause-btn").textContent = "Pause";
+    $("paused-note").hidden = true;
+  }
+
   function finishLine() {
-    if (!S || S.busy) return;
+    if (!S || S.busy || S.paused) return;
     var item = S.current;
     S.windowOpen = false;
     if (!item) return playNext();
@@ -149,19 +198,34 @@
       return opposingObjects(item);
     }
 
-    // Objection mode: a line went by without a timely objection.
+    // Objection mode: a bad question went by. The player still gets one chance
+    // while the witness answers (object and move to strike), so don't score a miss yet.
     if (line.objection !== undefined && !item.resolved) {
-      var miss = Engine.judgeMiss(line, GROUNDS);
-      record(item, miss, null);
-      addNote("Missed", miss.message);
-      item.resolved = true;
-      if (Array.isArray(line.answer)) queueFront(line.answer);
+      if (Array.isArray(line.answer) && line.answer.length) {
+        queueFront(line.answer, item);
+        return playNext();
+      }
+      scoreMiss(item);
+    }
+
+    // The witness finished answering a bad question and nobody objected.
+    if (item.parent && item.lastOfParent && !item.parent.resolved) {
+      scoreMiss(item.parent);
     }
     playNext();
   }
 
-  function queueFront(lines) {
-    var items = lines.map(function (l) { return { line: l, isAnswerLine: true }; });
+  function scoreMiss(item) {
+    var miss = Engine.judgeMiss(item.line, GROUNDS);
+    record(item, miss, null);
+    addNote("Missed", miss.message);
+    item.resolved = true;
+  }
+
+  function queueFront(lines, parent) {
+    var items = lines.map(function (l, i) {
+      return { line: l, isAnswerLine: true, parent: parent || null, lastOfParent: !!parent && i === lines.length - 1 };
+    });
     S.queue = items.concat(S.queue);
   }
 
@@ -170,7 +234,22 @@
     if (!S || !S.started || S.done || S.busy || S.scene.type !== "objection") return;
     var item = S.current;
     if (!item || !S.windowOpen) return;
-    if (item.resolved) return;
+    // Objecting during the answer to a bad question counts against that question, but late.
+    var target = item, late = false, early = false;
+    if (item.parent && !item.parent.resolved) { target = item.parent; late = true; }
+    // Objecting to a clean question whose answer is the problem (hearsay, insurance):
+    // the objection counts against the coming answer, before the jury hears it.
+    var next = S.queue[0];
+    if (!late && item.line.objection === undefined && next && next.line.objection !== undefined &&
+        next.line.isAnswer && next.line.who !== item.line.who) {
+      target = next;
+      early = true;
+    }
+    if (target.resolved) return;
+    S.target = target;
+    S.late = late;
+    S.early = early;
+    S.trapNext = !early && next && next.line.trap && item.line.objection === undefined ? next.line.trap : null;
     S.busy = true;
     stopAudio();
     addLine("YOU_OBJ", "Objection!");
@@ -203,8 +282,14 @@
 
   function stateObjection() {
     var picked = document.querySelector("input[name=ground]:checked");
-    var item = S.current;
-    var result = Engine.judgeObjection(item.line, picked ? picked.value : null, GROUNDS);
+    var item = S.target;
+    var late = S.late;
+    var early = S.early;
+    var result = Engine.judgeObjection(item.line, picked ? picked.value : null, GROUNDS, { late: late, early: early });
+    // Objecting to a question whose answer is admissible: explain why the answer would come in.
+    if (result.kind === "clean-line" && S.trapNext && !item.line.trap) {
+      result.message = "The question is fine, and so is the answer it calls for. " + S.trapNext;
+    }
     if (result.status === "ask") {
       $("grounds-ask").textContent = "The Court: " + result.message;
       speak("J", result.message, function () {});
@@ -217,6 +302,21 @@
     record(item, result, g.label);
     showRuling(result, function () {
       var line = item.line;
+      if (late) {
+        // Answer struck: drop the rest of it. Otherwise the answer just continues.
+        if (result.correct) S.queue = S.queue.filter(function (q) { return q.parent !== item; });
+        return;
+      }
+      if (early) {
+        if (result.correct) {
+          // The answer never gets out. Counsel moves on.
+          S.queue = S.queue.filter(function (q) { return q !== item; });
+          var asker = S.current.line.who;
+          queueFront(Array.isArray(line.afterSustained) ? line.afterSustained : [{ who: asker, text: "I'll move on." }]);
+        }
+        // Wrong ground: the answer still comes in, and it's already been ruled on.
+        return;
+      }
       if (result.correct && Array.isArray(line.afterSustained)) queueFront(line.afterSustained);
       else if (!result.correct && Array.isArray(line.answer)) queueFront(line.answer);
     });
@@ -226,6 +326,7 @@
     $("grounds-dialog").hidden = true;
     addLine("YOU_OBJ", "Withdrawn.");
     S.busy = false;
+    clearPause();
     finishLine();
   }
 
@@ -268,7 +369,9 @@
     item.resolved = true;
     record(item, result, item.line.options[i].text);
     showRuling(result, function () {
-      if (result.correct && Array.isArray(item.line.answer)) queueFront(item.line.answer);
+      var opt = item.line.options[i];
+      if (result.correct && Array.isArray(opt.then)) queueFront(opt.then);
+      else if (result.correct && Array.isArray(item.line.answer)) queueFront(item.line.answer);
     });
   }
 
@@ -294,6 +397,7 @@
     S.afterRuling = null;
     S.busy = false;
     S.windowOpen = false;
+    clearPause();
     playNext();
   }
 
@@ -305,6 +409,7 @@
     S.done = true;
     S.current = null;
     $("objection-btn").disabled = true;
+    $("pause-btn").hidden = true;
     var scored = S.log;
     var hits = scored.filter(function (r) { return r.result.correct; }).length;
     var possible = countScored(S.scene.lines);
@@ -342,6 +447,8 @@
     switch (r.result.kind) {
       case "hit": return "Right (" + r.choice + ")";
       case "missed": return "Missed";
+      case "late": return "Late, but struck (" + r.choice + ")";
+      case "early": return "Right, before the answer (" + r.choice + ")";
       case "clean-line": return "Objected to a clean line (" + r.choice + ")";
       case "wrong-ground": return "Wrong ground (" + r.choice + ")";
       case "wrong-response": return "Weak response";
@@ -445,6 +552,7 @@
 
   // ---------- Wiring ----------
   $("start-btn").addEventListener("click", begin);
+  $("pause-btn").addEventListener("click", togglePause);
   $("objection-btn").addEventListener("click", playerObjects);
   $("state-btn").addEventListener("click", stateObjection);
   $("withdraw-btn").addEventListener("click", withdraw);
@@ -455,6 +563,7 @@
 
   document.addEventListener("keydown", function (e) {
     if (!S || $("game").hidden) return;
+    if (e.key === "p" || e.key === "P") { e.preventDefault(); togglePause(); return; }
     if (e.code === "Space" && $("grounds-dialog").hidden && $("response-dialog").hidden && $("ruling").hidden) {
       e.preventDefault();
       if (!S.started) begin();
